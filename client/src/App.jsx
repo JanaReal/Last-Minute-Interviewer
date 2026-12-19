@@ -241,7 +241,7 @@ function App() {
             <span className="privacy-icon"><LockKeyhole size={15} /></span>
             <div>
               <strong>Your data stays yours</strong>
-              <p>End an interview to remove its saved history.</p>
+              <p>Sessions stay in memory and clear when the API restarts.</p>
             </div>
           </div>
           <div className="sidebar-footer">
@@ -362,8 +362,8 @@ function App() {
               </div>
               <p className="privacy-note"><LockKeyhole size={13} />
                 {interviewMode === "resume"
-                  ? "Your resume is private and can be removed at any time."
-                  : "No resume required. Your interview is saved so you can resume after refresh."}
+                  ? "Your resume stays in server memory and can be cleared at any time."
+                  : "No resume required. This interview stays in memory until the API restarts."}
               </p>
             </div>
           ) : (

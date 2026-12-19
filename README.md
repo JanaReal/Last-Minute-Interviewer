@@ -1,11 +1,10 @@
 # Resume Interview
 
-A single-page AI interviewer built with MongoDB, Express, React, and Node.js. Upload a PDF, DOCX, or TXT resume for a tailored mock interview, or choose a technology such as React or Python to practice without a resume. The interviewer gives brief feedback and asks one question at a time.
+A single-page AI interviewer built with Express, React, and Node.js. Upload a PDF, DOCX, or TXT resume for a tailored mock interview, or choose a technology such as React or Python to practice without a resume. The interviewer gives brief feedback and asks one question at a time.
 
 ## Requirements
 
-- Node.js 20.19+
-- MongoDB (local or hosted)
+- Node.js 20+
 - A Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
 
 ## Setup
@@ -16,7 +15,7 @@ A single-page AI interviewer built with MongoDB, Express, React, and Node.js. Up
    npm install
    ```
 
-2. Copy `server/.env.example` to `server/.env` and set `MONGODB_URI` and `GEMINI_API_KEY`.
+2. Copy `server/.env.example` to `server/.env` and set `GEMINI_API_KEY`.
 
 3. Start the API and frontend:
 
@@ -36,4 +35,4 @@ The API listens on port `5000` by default. The Vite development server proxies `
 
 ## Privacy
 
-Uploaded resume text and interview messages are stored in the configured MongoDB database so the session can be continued after a refresh. Technology-only interviews store the chosen technology and interview messages. Resume text and recent conversation context are sent to Gemini to generate a summary and conduct resume-based interviews; technology-only interviews send the chosen technology and conversation. Use the in-app **Remove resume** or **End interview** action to delete saved data. Uploads are limited to PDF, DOCX, and TXT files up to 10 MB.
+Interview sessions, including extracted resume text and conversation history, are held in server memory so a page refresh can restore the active session while the API is running. Sessions are not persisted and are cleared when the API restarts. Resume text and recent conversation context are sent to Gemini for resume-based interviews; technology-only interviews send the chosen technology and conversation. Use the in-app **Remove resume** or **End interview** action to clear the active session. Uploads are limited to PDF, DOCX, and TXT files up to 10 MB.

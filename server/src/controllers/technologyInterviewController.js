@@ -1,13 +1,13 @@
-import mongoose from "mongoose";
-import { TechnologyInterview } from "../models/TechnologyInterview.js";
 import {
   continueTechnologyInterview,
   startTechnologyInterview,
 } from "../services/gemini.js";
-
-function isValidId(id) {
-  return mongoose.isValidObjectId(id);
-}
+import {
+  addInterviewTurn,
+  createTechnologySession,
+  deleteInterviewSession,
+  findInterviewSession,
+} from "../store/interviewStore.js";
 
 function formatInterview(interview) {
   return {
@@ -32,12 +32,9 @@ export async function createTechnologyInterview(req, res, next) {
     }
 
     const firstQuestion = await startTechnologyInterview(technology);
-    const interview = await TechnologyInterview.create({
+    const interview = createTechnologySession({
       technology,
-      messages: [{
-        role: "assistant",
-        content: `Let's practice ${technology}. ${firstQuestion}`,
-      }],
+      firstQuestion,
     });
 
     res.status(201).json({ interview: formatInterview(interview) });
@@ -48,13 +45,11 @@ export async function createTechnologyInterview(req, res, next) {
 
 export async function getTechnologyInterview(req, res, next) {
   try {
-    if (!isValidId(req.params.id)) {
-      return res.status(400).json({ error: "Invalid interview ID." });
-    }
-
-    const interview = await TechnologyInterview.findById(req.params.id);
+    const interview = findInterviewSession(req.params.id, "technology");
     if (!interview) {
-      return res.status(404).json({ error: "Interview not found." });
+      return res.status(404).json({
+        error: "Interview not found. In-memory sessions are cleared when the API restarts.",
+      });
     }
 
     res.json({ interview: formatInterview(interview) });
@@ -65,10 +60,6 @@ export async function getTechnologyInterview(req, res, next) {
 
 export async function chatInTechnologyInterview(req, res, next) {
   try {
-    if (!isValidId(req.params.id)) {
-      return res.status(400).json({ error: "Invalid interview ID." });
-    }
-
     const candidateResponse = typeof req.body?.response === "string"
       ? req.body.response.trim()
       : "";
@@ -76,9 +67,11 @@ export async function chatInTechnologyInterview(req, res, next) {
       return res.status(400).json({ error: "Enter an interview response of 1–2000 characters." });
     }
 
-    const interview = await TechnologyInterview.findById(req.params.id);
+    const interview = findInterviewSession(req.params.id, "technology");
     if (!interview) {
-      return res.status(404).json({ error: "Interview not found." });
+      return res.status(404).json({
+        error: "Interview not found. In-memory sessions are cleared when the API restarts.",
+      });
     }
 
     const nextTurn = await continueTechnologyInterview(
@@ -87,14 +80,7 @@ export async function chatInTechnologyInterview(req, res, next) {
       candidateResponse,
     );
 
-    interview.messages.push(
-      { role: "user", content: candidateResponse },
-      { role: "assistant", content: nextTurn },
-    );
-    if (interview.messages.length > 40) {
-      interview.messages.splice(0, interview.messages.length - 40);
-    }
-    await interview.save();
+    addInterviewTurn(interview, candidateResponse, nextTurn);
 
     res.json({ answer: nextTurn });
   } catch (error) {
@@ -104,12 +90,7 @@ export async function chatInTechnologyInterview(req, res, next) {
 
 export async function deleteTechnologyInterview(req, res, next) {
   try {
-    if (!isValidId(req.params.id)) {
-      return res.status(400).json({ error: "Invalid interview ID." });
-    }
-
-    const result = await TechnologyInterview.findByIdAndDelete(req.params.id);
-    if (!result) {
+    if (!deleteInterviewSession(req.params.id, "technology")) {
       return res.status(404).json({ error: "Interview not found." });
     }
 

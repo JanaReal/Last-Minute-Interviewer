@@ -74,8 +74,21 @@ button:disabled { cursor: not-allowed; }
 .welcome-content h1, .chat-heading h1 { margin: 18px 0 12px; font: 700 clamp(32px, 4vw, 46px)/1.16 "Manrope", sans-serif; letter-spacing: -2px; color: #272940; }
 .welcome-content h1 span { color: #7064df; }
 .hero-description { width: min(100%, 440px); margin: 0 auto; color: #85899c; font-size: 13px; line-height: 1.8; }
+.interview-mode-switch { display: inline-flex; gap: 3px; margin-top: 21px; padding: 4px; border: 1px solid #e8e8f0; border-radius: 8px; background: #f0f1f7; }
+.interview-mode-switch button { padding: 8px 13px; border: 0; border-radius: 5px; color: #85899c; background: transparent; font-size: 10px; font-weight: 600; transition: background .18s, color .18s, box-shadow .18s; }
+.interview-mode-switch button.selected { color: #4c45a6; background: white; box-shadow: 0 1px 4px rgba(37,39,71,.1); }
+.technology-form { width: min(100%, 520px); min-height: 208px; margin: 17px auto 0; padding: 21px 23px 15px; border: 1px solid #e9e9f1; border-radius: 11px; background: rgba(255,255,255,.82); text-align: left; }
+.technology-form label { display: block; margin-bottom: 8px; color: #888b9e; font-size: 8px; font-weight: 700; letter-spacing: 1px; }
+.technology-input-wrap { height: 43px; display: flex; align-items: center; gap: 9px; padding: 0 11px; border: 1px solid #e5e5ee; border-radius: 7px; color: #8378df; background: white; }
+.technology-input-wrap:focus-within { border-color: #b8b2ec; box-shadow: 0 0 0 3px rgba(116,104,224,.08); }
+.technology-input-wrap input { width: 100%; border: 0; outline: 0; color: #42465c; background: transparent; font-size: 11px; }
+.technology-input-wrap input::placeholder { color: #a3a5b2; }
+.technology-form > button { width: 100%; height: 37px; display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 11px; border: 0; border-radius: 7px; color: white; background: #7064dc; font-size: 10px; font-weight: 600; transition: background .18s, opacity .18s; }
+.technology-form > button:hover:not(:disabled) { background: #584cc9; }
+.technology-form > button:disabled { opacity: .48; }
+.technology-form > p { margin: 10px 0 0; color: #9a9dae; text-align: center; font-size: 8px; }
 .upload-card {
-  width: min(100%, 520px); min-height: 208px; margin: 34px auto 0; padding: 22px 15px 19px;
+  width: min(100%, 520px); min-height: 208px; margin: 17px auto 0; padding: 22px 15px 19px;
   display: flex; flex-direction: column; align-items: center; border: 1px dashed #c9c9e2;
   border-radius: 11px; background: rgba(255,255,255,.76); color: inherit;
   transition: border-color .18s, background .18s, transform .18s;
@@ -169,7 +182,8 @@ button:disabled { cursor: not-allowed; }
   .conversation { padding: 35px 17px 25px; }
   .welcome-content h1 { font-size: 33px; letter-spacing: -1.7px; }
   .hero-description { font-size: 12px; }
-  .upload-card { min-height: 195px; margin-top: 27px; }
+  .upload-card, .technology-form { min-height: 195px; margin-top: 17px; }
+  .technology-form { padding: 17px 15px 13px; }
   .suggestion-grid { grid-template-columns: 1fr; gap: 7px; }
   .suggestion-card { min-height: 47px; align-items: center; padding: 9px 11px; }
   .suggestion-intro { margin-top: 25px; }

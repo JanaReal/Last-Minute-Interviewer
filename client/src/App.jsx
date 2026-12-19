@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Code2,
   FileText,
   FileUp,
   LockKeyhole,
@@ -12,11 +13,30 @@ import {
   X,
 } from "lucide-react";
 
-const interviewTopics = [
+const resumeInterviewTopics = [
   "Experience & impact",
   "Projects & problem-solving",
   "Skills & role fit",
 ];
+
+const technologyInterviewTopics = [
+  "Core concepts",
+  "Debugging & design",
+  "Real-world scenarios",
+];
+
+function interviewEndpoint(interview, action = "") {
+  const collection = interview.mode === "technology" ? "interviews" : "resumes";
+  return `/api/${collection}/${interview.id}${action}`;
+}
+
+function storeInterviewReference(interview) {
+  window.localStorage.setItem(
+    "activeInterview",
+    JSON.stringify({ id: interview.id, mode: interview.mode }),
+  );
+  window.localStorage.removeItem("resumeChatId");
+}
 
 async function apiRequest(url, options) {
   const response = await fetch(url, options);
@@ -29,6 +49,8 @@ async function apiRequest(url, options) {
 
 function App() {
   const [resume, setResume] = useState(null);
+  const [interviewMode, setInterviewMode] = useState("resume");
+  const [technology, setTechnology] = useState("");
   const [messages, setMessages] = useState([]);
   const [response, setResponse] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,18 +65,39 @@ function App() {
   }, [messages, busy]);
 
   useEffect(() => {
-    const savedResumeId = window.localStorage.getItem("resumeChatId");
-    if (!savedResumeId) return;
+    let savedReference;
+    try {
+      const savedInterview = window.localStorage.getItem("activeInterview");
+      savedReference = savedInterview
+        ? JSON.parse(savedInterview)
+        : {
+          id: window.localStorage.getItem("resumeChatId"),
+          mode: "resume",
+        };
+    } catch {
+      window.localStorage.removeItem("activeInterview");
+      window.localStorage.removeItem("resumeChatId");
+      setError("Saved interview data was invalid. Start a new interview.");
+      return;
+    }
+
+    if (!savedReference?.id) return;
+    const mode = savedReference.mode === "technology" ? "technology" : "resume";
+    const endpoint = mode === "technology"
+      ? `/api/interviews/${savedReference.id}`
+      : `/api/resumes/${savedReference.id}`;
 
     setBusy(true);
-    apiRequest(`/api/resumes/${savedResumeId}`)
-      .then(({ resume: savedResume }) => {
-        setResume(savedResume);
-        setMessages(savedResume.messages.length
-          ? savedResume.messages
-          : []);
+    apiRequest(endpoint)
+      .then((result) => {
+        const savedSession = mode === "technology" ? result.interview : result.resume;
+        setResume({ ...savedSession, mode });
+        setInterviewMode(mode);
+        if (mode === "technology") setTechnology(savedSession.technology);
+        setMessages(savedSession.messages || []);
       })
       .catch((loadError) => {
+        window.localStorage.removeItem("activeInterview");
         window.localStorage.removeItem("resumeChatId");
         setError(loadError.message);
       })
@@ -70,14 +113,40 @@ function App() {
       const body = new FormData();
       body.append("resume", file);
       const result = await apiRequest("/api/resumes", { method: "POST", body });
-      window.localStorage.setItem("resumeChatId", result.resume.id);
-      setResume(result.resume);
+      const session = { ...result.resume, mode: "resume" };
+      storeInterviewReference(session);
+      setResume(session);
+      setInterviewMode("resume");
       setMessages(result.resume.messages);
     } catch (uploadError) {
       setError(uploadError.message);
     } finally {
       setBusy(false);
       if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+
+  async function startTechnologyInterview(event) {
+    event.preventDefault();
+    const topic = technology.trim();
+    if (!topic || busy) return;
+
+    setError("");
+    setBusy(true);
+    try {
+      const result = await apiRequest("/api/interviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ technology: topic }),
+      });
+      const session = { ...result.interview, mode: "technology" };
+      storeInterviewReference(session);
+      setResume(session);
+      setMessages(session.messages);
+    } catch (interviewError) {
+      setError(interviewError.message);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -91,7 +160,7 @@ function App() {
     setBusy(true);
 
     try {
-      const result = await apiRequest(`/api/resumes/${resume.id}/chat`, {
+      const result = await apiRequest(interviewEndpoint(resume, "/chat"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ response: content }),
@@ -112,7 +181,8 @@ function App() {
     setError("");
     setBusy(true);
     try {
-      await apiRequest(`/api/resumes/${resume.id}`, { method: "DELETE" });
+      await apiRequest(interviewEndpoint(resume), { method: "DELETE" });
+      window.localStorage.removeItem("activeInterview");
       window.localStorage.removeItem("resumeChatId");
       setResume(null);
       setMessages([]);
@@ -138,6 +208,10 @@ function App() {
     },
   };
 
+  const sessionTitle = resume?.mode === "technology"
+    ? `${resume.technology} interview`
+    : resume?.filename;
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -148,18 +222,18 @@ function App() {
 
         <button className="new-chat-button" onClick={removeResume} disabled={!resume || busy}>
           <Plus size={17} />
-          <span>New conversation</span>
+          <span>New interview</span>
         </button>
 
         <div className="sidebar-section-label">YOUR WORKSPACE</div>
         {resume ? (
           <div className="resume-entry">
-            <FileText size={17} />
-            <span className="resume-entry-name" title={resume.filename}>{resume.filename}</span>
+            {resume.mode === "technology" ? <Code2 size={17} /> : <FileText size={17} />}
+            <span className="resume-entry-name" title={sessionTitle}>{sessionTitle}</span>
             <span className="active-dot" aria-label="Active" />
           </div>
         ) : (
-          <p className="sidebar-empty">Your uploaded resume will appear here.</p>
+          <p className="sidebar-empty">Your active interview will appear here.</p>
         )}
 
         <div className="sidebar-bottom">
@@ -167,7 +241,7 @@ function App() {
             <span className="privacy-icon"><LockKeyhole size={15} /></span>
             <div>
               <strong>Your data stays yours</strong>
-              <p>Remove your resume and chat whenever you like.</p>
+              <p>End an interview to remove its saved history.</p>
             </div>
           </div>
           <div className="sidebar-footer">
@@ -183,13 +257,14 @@ function App() {
           <div className="topbar-context">
             <span className="topbar-label">AI INTERVIEWER</span>
             <span className="topbar-divider">/</span>
-            <span className="topbar-current">{resume ? "Practice interview" : "New interview"}</span>
+            <span className="topbar-current">{resume ? sessionTitle : "New interview"}</span>
           </div>
           <div className="topbar-right">
             <span className="powered-label"><Sparkles size={14} /> Powered by Gemini</span>
             {resume && (
               <button className="remove-button" onClick={removeResume} disabled={busy}>
-                <Trash2 size={15} /><span>Remove resume</span>
+                <Trash2 size={15} />
+                <span>{resume.mode === "technology" ? "End interview" : "Remove resume"}</span>
               </button>
             )}
           </div>
@@ -201,35 +276,83 @@ function App() {
               <div className="hero-eyebrow"><span className="eyebrow-line" /> YOUR PERSONAL INTERVIEW PRACTICE</div>
               <h1>Meet your <span>AI interviewer.</span></h1>
               <p className="hero-description">
-                Upload your resume and practice with questions tailored to your experience, one at a time.
+                {interviewMode === "resume"
+                  ? "Upload your resume for questions tailored to your experience, or choose a technology to practice without one."
+                  : "Choose any programming language, framework, or technical skill. No resume needed."}
               </p>
 
-              <button
-                className={`upload-card ${dragging ? "dragging" : ""}`}
-                onClick={() => fileInput.current?.click()}
-                onDragOver={dropProps.onDragOver}
-                onDragLeave={dropProps.onDragLeave}
-                onDrop={dropProps.onDrop}
-                disabled={busy}
-                type="button"
-              >
-                <span className="upload-icon"><FileUp size={23} strokeWidth={1.8} /></span>
-                <span className="upload-title">{busy ? "Reading your resume..." : "Drop your resume here"}</span>
-                <span className="upload-subtitle">or <span className="browse-link">browse files</span> to upload</span>
-                <span className="file-types"><span>PDF</span><span>DOCX</span><span>TXT</span><i /> Up to 10 MB</span>
-              </button>
-              <input
-                ref={fileInput}
-                className="visually-hidden"
-                type="file"
-                accept=".pdf,.docx,.txt"
-                onChange={(event) => handleUpload(event.target.files[0])}
-              />
+              <div className="interview-mode-switch" role="group" aria-label="Interview type">
+                <button
+                  type="button"
+                  aria-pressed={interviewMode === "resume"}
+                  className={interviewMode === "resume" ? "selected" : ""}
+                  onClick={() => setInterviewMode("resume")}
+                >
+                  Resume-based
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={interviewMode === "technology"}
+                  className={interviewMode === "technology" ? "selected" : ""}
+                  onClick={() => setInterviewMode("technology")}
+                >
+                  Tech-only
+                </button>
+              </div>
+
+              {interviewMode === "resume" ? (
+                <>
+                  <button
+                    className={`upload-card ${dragging ? "dragging" : ""}`}
+                    onClick={() => fileInput.current?.click()}
+                    onDragOver={dropProps.onDragOver}
+                    onDragLeave={dropProps.onDragLeave}
+                    onDrop={dropProps.onDrop}
+                    disabled={busy}
+                    type="button"
+                  >
+                    <span className="upload-icon"><FileUp size={23} strokeWidth={1.8} /></span>
+                    <span className="upload-title">{busy ? "Reading your resume..." : "Drop your resume here"}</span>
+                    <span className="upload-subtitle">or <span className="browse-link">browse files</span> to upload</span>
+                    <span className="file-types"><span>PDF</span><span>DOCX</span><span>TXT</span><i /> Up to 10 MB</span>
+                  </button>
+                  <input
+                    ref={fileInput}
+                    className="visually-hidden"
+                    type="file"
+                    accept=".pdf,.docx,.txt"
+                    onChange={(event) => handleUpload(event.target.files[0])}
+                  />
+                </>
+              ) : (
+                <form className="technology-form" onSubmit={startTechnologyInterview}>
+                  <label htmlFor="technology-name">TECHNOLOGY OR SKILL</label>
+                  <div className="technology-input-wrap">
+                    <Code2 size={18} />
+                    <input
+                      id="technology-name"
+                      value={technology}
+                      onChange={(event) => setTechnology(event.target.value)}
+                      placeholder="e.g. React, Python, AWS"
+                      maxLength={80}
+                      required
+                      disabled={busy}
+                    />
+                  </div>
+                  <button type="submit" disabled={!technology.trim() || busy}>
+                    {busy ? "Preparing your interview..." : "Start tech interview"}
+                    {!busy && <ArrowUp size={16} />}
+                  </button>
+                  <p>Questions and feedback will focus only on your chosen technology.</p>
+                </form>
+              )}
               {error && <div className="error-banner" role="alert"><X size={16} />{error}</div>}
 
-              <div className="suggestion-intro"><span>YOUR INTERVIEW CAN COVER</span></div>
+              <div className="suggestion-intro"><span>
+                {interviewMode === "resume" ? "YOUR INTERVIEW CAN COVER" : "PRACTICE WITH QUESTIONS ABOUT"}
+              </span></div>
               <div className="suggestion-grid">
-                {interviewTopics.map((item, index) => (
+                {(interviewMode === "resume" ? resumeInterviewTopics : technologyInterviewTopics).map((item, index) => (
                   <div className="suggestion-card" key={item}>
                     <span className={`suggestion-number suggestion-${index + 1}`}>0{index + 1}</span>
                     <span>{item}</span>
@@ -237,15 +360,28 @@ function App() {
                   </div>
                 ))}
               </div>
-              <p className="privacy-note"><LockKeyhole size={13} /> Your resume is private and can be removed at any time.</p>
+              <p className="privacy-note"><LockKeyhole size={13} />
+                {interviewMode === "resume"
+                  ? "Your resume is private and can be removed at any time."
+                  : "No resume required. Your interview is saved so you can resume after refresh."}
+              </p>
             </div>
           ) : (
             <div className="chat-content">
               <div className="chat-heading">
                 <div>
                   <div className="chat-overline"><span className="ready-pulse" /> INTERVIEW IN PROGRESS</div>
-                  <h1>Let’s start with <span>your story.</span></h1>
-                  <p className="chat-filename"><FileText size={14} /> {resume.filename}</p>
+                  {resume.mode === "technology" ? (
+                    <h1>Let’s explore <span>{resume.technology}.</span></h1>
+                  ) : (
+                    <h1>Let’s start with <span>your story.</span></h1>
+                  )}
+                  <p className="chat-filename">
+                    {resume.mode === "technology" ? <Code2 size={14} /> : <FileText size={14} />}
+                    {resume.mode === "technology"
+                      ? ` Technology-only interview · ${resume.technology}`
+                      : ` ${resume.filename}`}
+                  </p>
                 </div>
                 <div className="chat-heading-icon"><Sparkles size={21} /></div>
               </div>
@@ -284,7 +420,11 @@ function App() {
               {messages.length === 1 && (
                 <div className="interview-tip">
                   <Sparkles size={14} />
-                  <span>Take your time. Your interviewer will ask one question at a time.</span>
+                  <span>
+                    {resume.mode === "technology"
+                      ? `Questions will focus on ${resume.technology}. Take your time with each answer.`
+                      : "Take your time. Your interviewer will ask one question at a time."}
+                  </span>
                 </div>
               )}
               <form className="composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
@@ -313,7 +453,11 @@ function App() {
             </div>
           )}
         </section>
-        {dragging && resume && <div className="drop-overlay"><FileUp size={30} />Drop a new resume to start over</div>}
+        {dragging && resume && (
+          <div className="drop-overlay">
+            <FileUp size={30} />Drop a resume to switch to resume-based interviewing
+          </div>
+        )}
       </main>
     </div>
   );
